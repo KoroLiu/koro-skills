@@ -1,0 +1,44 @@
+{
+  "_comment": "三引擎默认模型与分档推理强度配置（review/delegate 默认 high，consult 默认 medium）。升级模型只改这里，命令行 --model/--effort 与环境变量优先覆盖。",
+  "updatedAt": "2026-11-29",
+  "modeEffort": {
+    "consult": "medium",
+    "review": "high",
+    "delegate": "high"
+  },
+  "timeoutsSec": {
+    "consult": 300,
+    "review": 420,
+    "delegate": 900
+  },
+  "maxDiffChars": 48000,
+  "peers": {
+    "claude": {
+      "model": "opus",
+      "modelsByEffort": {
+        "low": "opus",
+        "medium": "opus",
+        "high": "opus"
+      },
+      "note": "Claude Code 模型别名 opus"
+    },
+    "agy": {
+      "model": "gemini-4-neon-high",
+      "modelsByEffort": {
+        "low": "gemini-4-neon-low",
+        "medium": "gemini-4-neon-medium",
+        "high": "gemini-4-neon-high"
+      },
+      "note": "Antigravity 模型 Gemini 4 Neon，按强度匹配对应模型 ID"
+    },
+    "codex": {
+      "model": "gpt-6.2-astra",
+      "modelsByEffort": {
+        "low": "gpt-6.2-astra",
+        "medium": "gpt-6.2-astra",
+        "high": "gpt-6.2-astra"
+      },
+      "note": "Codex 增强层，默认用于 PR 终审与补边界测试"
+    }
+  }
+}
