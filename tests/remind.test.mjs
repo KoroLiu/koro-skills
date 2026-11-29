@@ -30,7 +30,8 @@ test("Claude Code: reminds once on CLAUDE.md and ignores normal code", () => {
   const parsed1 = JSON.parse(ruleOut1);
   assert.equal(parsed1.hookSpecificOutput.hookEventName, "PreToolUse");
   assert.match(parsed1.hookSpecificOutput.additionalContext, /change-rules/);
-  assert.match(parsed1.hookSpecificOutput.additionalContext, /Playbook|空话/);
+  assert.match(parsed1.hookSpecificOutput.additionalContext, /Playbook/);
+  assert.match(parsed1.hookSpecificOutput.additionalContext, /空话/);
   assert.match(parsed1.hookSpecificOutput.additionalContext, /Delta/);
   assert.match(parsed1.hookSpecificOutput.additionalContext, /晋升/);
 
@@ -64,7 +65,8 @@ test("Antigravity: returns allow+reason once on GEMINI.md and 全局通用.md, s
   assert.equal(p1.decision, "allow");
   assert.match(p1.reason, /GEMINI\.md/);
   assert.match(p1.reason, /三层|作用域/);
-  assert.match(p1.reason, /Playbook|空话/);
+  assert.match(p1.reason, /Playbook/);
+  assert.match(p1.reason, /空话/);
   assert.match(p1.reason, /Delta/);
   assert.match(p1.reason, /晋升/);
 
