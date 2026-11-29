@@ -6,7 +6,7 @@
 
 | 名称 | 类型 | 目录 | 作用 |
 |---|---|---|---|
-| **rule-keeper** (`0.3.0`) | 双端插件（Skill + Hook） | `plugins/rule-keeper/` | 改规矩不堆屎山：分三层作用域、分类、找家、替换不追加、规矩体检；含 Claude Code 与 Antigravity 双端提醒钩子 |
+| **rule-keeper** (`0.4.0`) | 双端插件（Skill + Hook） | `plugins/rule-keeper/` | Grow-and-Refine 改规矩（防屎山膨胀 + 防上下文坍缩）：分三层作用域、区分顶层规矩与领域 Playbook、局部 Delta 替换、日志踩坑晋升与七病体检；含 Claude Code 与 Antigravity 双端提醒钩子 |
 | **pair-agent** | 跨引擎 Skill + 脚本 | `skills/pair-agent/` | Claude Code / Antigravity / Codex 本机 CLI 直连：上下文裁剪、高风险 PR 终审与查水测试、零文件重叠派活、只读自动异构降级与防套娃 |
 
 ## 本机同步与安装
