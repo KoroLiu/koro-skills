@@ -1,7 +1,7 @@
 {
   "name": "rule-keeper",
-  "version": "0.2.1",
-  "description": "改规矩不堆屎山：分类、找家、替换不追加，外加规矩体检。Keep CLAUDE.md, skills and rule files short and consistent as they evolve.",
+  "version": "0.3.0",
+  "description": "改规矩不堆屎山：分三层作用域、分类、找家、替换不追加，外加规矩体检。兼容 Claude Code 与 Antigravity。",
   "author": { "name": "KoroLiu" },
   "license": "MIT"
 }

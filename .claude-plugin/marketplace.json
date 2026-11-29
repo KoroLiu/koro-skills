@@ -1,12 +1,12 @@
 {
   "name": "rule-keeper",
-  "description": "改规矩不堆屎山 / Keep your AI rules from rotting",
+  "description": "改规矩不堆屎山 / Keep your AI rules from rotting (Claude Code & Antigravity)",
   "owner": { "name": "KoroLiu" },
   "plugins": [
     {
       "name": "rule-keeper",
       "source": "./plugins/rule-keeper",
-      "description": "改规矩时分类、找家、替换不追加；体检规矩文件的重复、打架、过时"
+      "description": "改规矩时分三层作用域、分类、找家、替换不追加；体检重复、打架、耦合、过时与管太死。兼容 Claude Code 与 Antigravity。"
     }
   ]
 }
