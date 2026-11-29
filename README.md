@@ -20,9 +20,9 @@ claude plugin marketplace add KoroLiu/koro-skills
 claude plugin install rule-keeper@koro-skills
 ```
 
-### 2. 一键同步到本机 Antigravity 与共用 Skill 目录
+### 2. 一键同步到本机 Antigravity、Claude Code 与 Codex
 
-将 `plugins/rule-keeper` 安装到 `~/.gemini/config/plugins/rule-keeper`，并将 `skills/*` 以目录联接/软链方式挂到 `~/.claude/skills/`（只维护仓库这一份真身源码）：
+将 `plugins/rule-keeper` 安装到 `~/.gemini/config/plugins/rule-keeper`，并将 `skills/*` 同步到 Claude Code（`~/.claude/skills/` 软链）、Antigravity（`~/.gemini/config/skills/` 实体副本，避免跳过嵌套 Junction）与 Codex（`~/.codex/skills/`，若存在）：
 
 ```bash
 # 预览将同步的路径

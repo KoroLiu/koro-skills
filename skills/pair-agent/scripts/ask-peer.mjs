@@ -38,6 +38,9 @@ const CONTEXT_SCOPING_HEADER = [
   "3. 给出简洁、可执行、带文件路径与行号的结论；不要复述整段背景。",
 ].join("\n");
 
+const DEFAULT_REVIEW_PROMPT =
+  "请对本次改动做严格对抗审查：1）找逻辑漏洞、并发/权限隐患与未覆盖边界；2）检查配套测试是否写得太松（水测试）；3）按严重程度列清单并标出文件与行号。";
+
 export function loadConfig(configPath = CONFIG_PATH) {
   return JSON.parse(fs.readFileSync(configPath, "utf8"));
 }
@@ -166,12 +169,12 @@ export function buildInvocation(peer, mode, prompt, opts, resolved) {
     if (model) common.push("-m", model);
     common.push("-c", `model_reasoning_effort="${effort}"`);
 
-    if (mode === "review") {
+    if (mode === "review" && !prompt) {
+      // Codex CLI 禁止同时传 --base/--uncommitted 与自定义 [PROMPT]
       args.push("exec", "review", ...common);
       if (opts.base) args.push("--base", opts.base);
       else args.push("--uncommitted");
-      args.push("-");
-      stdinData = prompt;
+      stdinData = "";
     } else {
       const sandbox = mode === "delegate" ? "workspace-write" : "read-only";
       args.push("exec", ...common, "-s", sandbox, "-C", opts.cwd, "-");
@@ -365,7 +368,7 @@ function readPrompt(opts) {
     if (piped.trim()) return piped;
   }
   if (opts.mode === "review") {
-    return "请对本次改动做严格对抗审查：1）找逻辑漏洞、并发/权限隐患与未覆盖边界；2）检查配套测试是否写得太松（水测试）；3）按严重程度列清单并标出文件与行号。";
+    return "";
   }
   console.error("缺少提示词：请使用 --prompt、--prompt-file 或管道传入 stdin。");
   process.exit(2);
@@ -381,9 +384,16 @@ function executeOnce(peer, mode, rawPrompt, opts, config, env) {
   const resolved = resolveModelAndEffort(peer, mode, opts, config, env);
   const timeout = (opts.timeoutSec || config.timeoutsSec?.[mode] || 300) * 1000;
 
-  let finalPrompt = `${CONTEXT_SCOPING_HEADER}\n\n${rawPrompt}`;
-  if (opts.base && !(peer === "codex" && mode === "review")) {
-    finalPrompt += buildDiffContext(opts.cwd, opts.base, config.maxDiffChars || 48000);
+  const useNativeCodexReview = peer === "codex" && mode === "review" && !rawPrompt;
+  let finalPrompt = "";
+  if (!useNativeCodexReview) {
+    const effectivePrompt = rawPrompt || (mode === "review" ? DEFAULT_REVIEW_PROMPT : "");
+    finalPrompt = `${CONTEXT_SCOPING_HEADER}\n\n${effectivePrompt}`;
+    if (opts.base) {
+      finalPrompt += buildDiffContext(opts.cwd, opts.base, config.maxDiffChars || 48000);
+    } else if (mode === "review") {
+      finalPrompt += buildDiffContext(opts.cwd, null, config.maxDiffChars || 48000);
+    }
   }
 
   const { args, stdinData } = buildInvocation(peer, mode, finalPrompt, opts, resolved);
