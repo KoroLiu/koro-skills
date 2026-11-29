@@ -1,6 +1,6 @@
 {
-  "name": "rule-keeper",
-  "description": "改规矩不堆屎山 / Keep your AI rules from rotting (Claude Code & Antigravity)",
+  "name": "koro-skills",
+  "description": "个人 AI 编程助手 Skill 与插件总仓（兼容 Claude Code、Antigravity、Codex）",
   "owner": { "name": "KoroLiu" },
   "plugins": [
     {
