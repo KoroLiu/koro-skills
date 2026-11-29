@@ -113,6 +113,7 @@ test("buildInvocation builds correct CLI args for codex review, consult, delegat
 });
 
 test("classifyFailure maps auth (3), quota/rate-limit (4), and generic errors (5)", () => {
+  assert.equal(classifyFailure(0, "Review mentions 429 rate limit and unauthorized", null), 0);
   assert.equal(classifyFailure(1, "OAuth session expired", null), 3);
   assert.equal(classifyFailure(1, "Error 429: rate limit exceeded", null), 4);
   assert.equal(classifyFailure(1, "You exceeded your current quota", null), 4);

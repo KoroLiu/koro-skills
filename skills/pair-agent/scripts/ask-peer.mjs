@@ -106,13 +106,14 @@ export function resolveModelAndEffort(peer, mode, opts, config, env = process.en
 
 export function classifyFailure(exitCode, combinedOutput, errorCode) {
   if (errorCode === "ETIMEDOUT") return 5;
+  if (!errorCode && exitCode === 0) return 0;
   if (/Failed to authenticate|OAuth session expired|not logged in|account is on hold|unauthorized|401\b/i.test(combinedOutput)) {
     return 3;
   }
   if (/rate limit|quota|usage limit|too many requests|429\b|insufficient_quota|exceeded your current quota|out of credits/i.test(combinedOutput)) {
     return 4;
   }
-  return exitCode === 0 ? 0 : 5;
+  return 5;
 }
 
 export function pickFallbackPeer(primary, opts) {

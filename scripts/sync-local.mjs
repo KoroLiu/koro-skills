@@ -74,7 +74,20 @@ function copySkillsTo(targetBase, label, onlyIfBaseExists = false) {
     console.log(`[skill:${entry.name}:${label}] ${dryRun ? "(dry-run) " : ""}copy -> ${dest}`);
     if (dryRun) continue;
 
-    fs.rmSync(dest, { recursive: true, force: true });
+    const srcReal = fs.realpathSync(src).toLowerCase();
+    if (fs.existsSync(dest)) {
+      const stat = fs.lstatSync(dest);
+      if (stat.isSymbolicLink()) {
+        fs.unlinkSync(dest);
+      } else {
+        const destReal = fs.realpathSync(dest).toLowerCase();
+        if (destReal === srcReal) {
+          console.log(`[skill:${entry.name}:${label}] skip (same real path as source)`);
+          continue;
+        }
+        fs.rmSync(dest, { recursive: true, force: true });
+      }
+    }
     fs.cpSync(src, dest, { recursive: true });
   }
 }
