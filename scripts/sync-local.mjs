@@ -3,6 +3,7 @@
 // 2. skills/* -> ~/.claude/skills/<name>（复制为实体目录，不建嵌套 Junction；~/.agents/skills 联接到 ~/.claude/skills 时两边共用这一份）
 // 用法：node scripts/sync-local.mjs [--dry-run | --check]
 //   --check  只比对本机副本和仓库是否一致，不一致时列出文件并以退出码 1 结束
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -34,9 +35,19 @@ function isSameOrInside(child, parent) {
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 }
 
-// 删目标前的防误删：目标经过 Junction/软链实际落在仓库里（或反过来包住仓库）时，绝不删除。
+// 本仓库的所有检出（主目录 + 各个 git worktree）；不是 git 仓库时只算当前目录。
+function repoCheckouts() {
+  const r = spawnSync("git", ["worktree", "list", "--porcelain"], { cwd: root, encoding: "utf8", windowsHide: true });
+  const list = (r.status === 0 ? r.stdout : "")
+    .split(/\r?\n/)
+    .filter((l) => l.startsWith("worktree "))
+    .map((l) => path.resolve(l.slice("worktree ".length)));
+  return list.length ? list : [root];
+}
+
+// 删目标前的防误删：目标经过 Junction/软链实际落在本仓库任何一个检出里（或反过来包住它）时，绝不删除。
 function refuseIfTouchesRepo(dest, label) {
-  if (isSameOrInside(dest, root) || isSameOrInside(root, dest)) {
+  if (repoCheckouts().some((co) => isSameOrInside(dest, co) || isSameOrInside(co, dest))) {
     console.error(`[${label}] 拒绝覆盖：${dest} 实际指向本仓库内部，删掉会删到仓库源文件。请先检查这个路径上的 Junction/软链。`);
     process.exitCode = 1;
     return true;
@@ -53,13 +64,22 @@ function listFiles(dir, base = dir, out = []) {
   return out;
 }
 
+// 比对一个受管目录：缺的、内容不同的、仓库里已经没有的多余文件都报出来。
 function diffFiles(srcDir, destDir, relPaths) {
   const problems = [];
+  const stat = fs.lstatSync(destDir, { throwIfNoEntry: false });
+  if (stat?.isSymbolicLink()) return [`是链接不是实体目录（Antigravity 可能跳过） ${destDir}`];
   for (const rel of relPaths) {
     const a = path.join(srcDir, rel);
     const b = path.join(destDir, rel);
     if (!fs.existsSync(b)) problems.push(`缺少 ${b}`);
     else if (!fs.readFileSync(a).equals(fs.readFileSync(b))) problems.push(`和仓库不一致 ${b}`);
+  }
+  if (stat) {
+    const expected = new Set(relPaths.map((p) => path.normalize(p).toLowerCase()));
+    for (const rel of listFiles(destDir)) {
+      if (!expected.has(path.normalize(rel).toLowerCase())) problems.push(`仓库里已没有，多余 ${path.join(destDir, rel)}`);
+    }
   }
   return problems;
 }

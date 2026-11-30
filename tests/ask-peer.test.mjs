@@ -174,7 +174,8 @@ test("delegate overlap check sees real Chinese paths from git", () => {
     const res = spawnSync(
       process.execPath,
       [SCRIPT, "codex", "--mode", "delegate", "--cwd", repo, "--paths", "测试", "--prompt", "x"],
-      { encoding: "utf8", env: { ...process.env, PAIR_AGENT_HOP: "0" } },
+      // CODEX_BIN 指向不存在的文件：万一重叠检查失效，也不会真调 Codex 花额度
+      { encoding: "utf8", env: { ...process.env, PAIR_AGENT_HOP: "0", CODEX_BIN: path.join(repo, "no-such-codex.exe") } },
     );
     assert.equal(res.status, 7, res.stderr);
     assert.match(res.stderr, /测试/);
@@ -196,6 +197,10 @@ test("agy gets long prompts through a file instead of the command line", () => {
   assert.ok(sent.length < 1000 && sent.includes(spill));
   assert.equal(inv.args[inv.args.indexOf("--add-dir") + 1], path.dirname(spill));
   assert.ok(inv.args.join(" ").length < 32767);
+
+  // 引号多的提示词按转义后的长度算，没到原始阈值也要走文件
+  const quoteHeavy = '"'.repeat(Math.ceil(AGY_MAX_ARG_CHARS / 2));
+  assert.throws(() => buildInvocation("agy", "consult", quoteHeavy, { cwd: "/repo" }, { model: "m", effort: "medium" }));
 });
 
 test("isOlderVersion compares CLI versions numerically", () => {

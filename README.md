@@ -43,7 +43,7 @@ node scripts/sync-local.mjs
 # 只比对本机副本和仓库是否一致（不一致时列出文件，退出码 1）
 node scripts/sync-local.mjs --check
 
-# 让 main 上每次 git pull 后自动同步（每个克隆运行一次）
+# 让 main 上每次 git pull（含 --rebase）后自动同步（每个克隆运行一次）
 git config core.hooksPath .githooks
 
 # Antigravity 严格校验插件

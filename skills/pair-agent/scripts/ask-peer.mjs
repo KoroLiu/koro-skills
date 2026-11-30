@@ -41,6 +41,13 @@ const CONTEXT_SCOPING_HEADER = [
 // Windows 整条命令行上限 32767 字符；agy 只能从命令行参数收提示词，超过这个长度改走临时文件（留余量给路径和其他参数）。
 export const AGY_MAX_ARG_CHARS = 24000;
 
+// 按 Windows 转义后的长度估算：每个引号最多多出 2 个字符（前面的反斜杠要加倍再加转义），反斜杠按 1 个算。
+export function needsPromptSpill(prompt) {
+  const quotes = (prompt.match(/"/g) || []).length;
+  const backslashes = (prompt.match(/\\/g) || []).length;
+  return prompt.length + quotes * 2 + backslashes > AGY_MAX_ARG_CHARS;
+}
+
 const DEFAULT_REVIEW_PROMPT =
   "请对本次改动做严格对抗审查：1）找逻辑漏洞、并发/权限隐患与未覆盖边界；2）检查配套测试是否写得太松（水测试）；3）按严重程度列清单并标出文件与行号。";
 
@@ -165,7 +172,7 @@ export function buildInvocation(peer, mode, prompt, opts, resolved) {
     stdinData = prompt;
   } else if (peer === "agy") {
     let agyPrompt = prompt;
-    if (prompt.length > AGY_MAX_ARG_CHARS) {
+    if (needsPromptSpill(prompt)) {
       if (!opts.promptSpillFile) throw new Error("agy 提示词过长，需要 opts.promptSpillFile");
       agyPrompt = `完整简报太长，已放在文件 ${opts.promptSpillFile}。先完整读完这个文件，再严格按其中要求作答；不要修改它。`;
       args.push("--add-dir", path.dirname(opts.promptSpillFile));
@@ -355,12 +362,16 @@ export function isOlderVersion(a, b) {
 // Codex 桌面版和 npm 装的 CLI 是两套：桌面版自动更新，CLI 不会；CLI 太旧时新模型会报 model_not_found。
 function warnIfCodexCliOutdated(info) {
   const local = parseVersion(runBin(info, ["--version"], { encoding: "utf8", timeout: 15000 }).stdout);
-  const latestRes = spawnSync("npm view @openai/codex version", {
-    encoding: "utf8",
-    timeout: 20000,
-    shell: true,
-    windowsHide: true,
-  });
+  // 用 node 直接跑 Node 安装目录里的 npm-cli.js，不经过 shell，免得 cmd.exe 先找到当前项目里的 npm.cmd。
+  const npmCli = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
+  const latestRes = fs.existsSync(npmCli)
+    ? spawnSync(process.execPath, [npmCli, "view", "@openai/codex", "version"], {
+        cwd: os.homedir(),
+        encoding: "utf8",
+        timeout: 20000,
+        windowsHide: true,
+      })
+    : {};
   const latest = parseVersion(latestRes.stdout);
   if (!local || !latest) {
     console.log("[codex] 没查到 CLI 版本或 npm 最新版本，跳过版本比对");
@@ -458,7 +469,7 @@ function executeOnce(peer, mode, rawPrompt, opts, config, env) {
 
   let spillDir = null;
   const callOpts = { ...opts };
-  if (peer === "agy" && finalPrompt.length > AGY_MAX_ARG_CHARS) {
+  if (peer === "agy" && needsPromptSpill(finalPrompt)) {
     spillDir = fs.mkdtempSync(path.join(os.tmpdir(), "pair-agent-"));
     callOpts.promptSpillFile = path.join(spillDir, "brief.md");
     fs.writeFileSync(callOpts.promptSpillFile, finalPrompt, "utf8");
@@ -491,7 +502,7 @@ function executeOnce(peer, mode, rawPrompt, opts, config, env) {
 
 function pingPeer(opts, config) {
   const env = { ...process.env, PAIR_AGENT_HOP: "1" };
-  const res = executeOnce(opts.peer, "consult", "只回复两个字母：OK", { ...opts, effort: "low", base: null }, config, env);
+  const res = executeOnce(opts.peer, opts.mode, "只回复两个字母：OK", { ...opts, base: null }, config, env);
   if (res.code === 0) {
     console.log(`[${opts.peer}] 模型 ${res.resolved.model || "default"} 实测可用`);
     return;
@@ -504,16 +515,21 @@ function main() {
   const opts = parseArgs(process.argv.slice(2));
   const config = loadConfig();
 
-  if (opts.check) {
+  const currentHop = Number(process.env.PAIR_AGENT_HOP || "0");
+  if (opts.check && !opts.ping) {
     checkPeer(opts.peer, config);
-    if (opts.ping) pingPeer(opts, config);
     return;
   }
 
-  const currentHop = Number(process.env.PAIR_AGENT_HOP || "0");
   if (currentHop >= 1) {
     console.error("拒绝嵌套互调（PAIR_AGENT_HOP 已置位）：当前会话已被另一引擎调起，请直接完成本轮答复。");
     process.exit(6);
+  }
+
+  if (opts.check) {
+    checkPeer(opts.peer, config);
+    pingPeer(opts, config);
+    return;
   }
 
   if (opts.mode === "delegate" && opts.paths.length > 0) {
