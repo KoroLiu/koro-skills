@@ -20,6 +20,15 @@ claude plugin marketplace add KoroLiu/koro-skills
 claude plugin install rule-keeper@koro-skills
 ```
 
+自己维护本仓库时，改成把本地克隆加为市场（Claude Code 直接读文件夹里的文件，`git pull` 后新对话即生效）：
+
+```bash
+claude plugin marketplace add "<本仓库路径>"
+claude plugin install rule-keeper@koro-skills
+```
+
+这样加载的是这个文件夹当前检出的分支，所以本地克隆始终停在 `main`，改动在 `git worktree` 里做。
+
 ### 2. 一键同步到本机 Antigravity 与共用 Skill 目录
 
 将 `plugins/rule-keeper` 安装到 `~/.gemini/config/plugins/rule-keeper`，并将 `skills/*` 复制为实体目录到 `~/.claude/skills/`（避免嵌套 Junction 导致 Antigravity 跳过；`~/.agents/skills` 联接到 `~/.claude/skills` 时两边共用这一份）：
@@ -30,6 +39,12 @@ node scripts/sync-local.mjs --dry-run
 
 # 执行同步
 node scripts/sync-local.mjs
+
+# 只比对本机副本和仓库是否一致（不一致时列出文件，退出码 1）
+node scripts/sync-local.mjs --check
+
+# 让 main 上每次 git pull（含 --rebase）后自动同步（每个克隆运行一次）
+git config core.hooksPath .githooks
 
 # Antigravity 严格校验插件
 agy plugin validate ~/.gemini/config/plugins/rule-keeper --strict

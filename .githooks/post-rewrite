@@ -1,0 +1,4 @@
+#!/bin/sh
+# git pull --rebase 不触发 post-merge，这里补上：rebase 完成后同样同步（只在 main 上跑）。
+[ "$1" = "rebase" ] || exit 0
+exec "$(git rev-parse --show-toplevel)/.githooks/post-merge"

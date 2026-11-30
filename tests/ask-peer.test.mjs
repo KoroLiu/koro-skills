@@ -4,11 +4,17 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import fs from "node:fs";
+import os from "node:os";
+
 import {
+  AGY_MAX_ARG_CHARS,
   buildInvocation,
   classifyFailure,
   findOverlappingPaths,
+  isOlderVersion,
   loadConfig,
+  parsePorcelainZ,
   pickFallbackPeer,
   resolveModelAndEffort,
 } from "../skills/pair-agent/scripts/ask-peer.mjs";
@@ -36,7 +42,7 @@ test("peer.config.json resolves effort by mode (consult=medium, review/delegate=
     effort: "high",
   });
   assert.deepEqual(resolveModelAndEffort("codex", "review", {}, cfg, {}), {
-    model: "gpt-6-astra",
+    model: "gpt-6.2-astra",
     effort: "high",
   });
 
@@ -55,14 +61,14 @@ test("buildInvocation builds correct CLI args for codex review, consult, delegat
     "review",
     "",
     { cwd: "/repo", base: "main" },
-    { model: "gpt-6-astra", effort: "high" },
+    { model: "gpt-6.2-astra", effort: "high" },
   );
   assert.deepEqual(revNative.args, [
     "exec",
     "review",
     "--ephemeral",
     "-m",
-    "gpt-6-astra",
+    "gpt-6.2-astra",
     "-c",
     'model_reasoning_effort="high"',
     "--base",
@@ -76,13 +82,13 @@ test("buildInvocation builds correct CLI args for codex review, consult, delegat
     "review",
     "check bugs",
     { cwd: "/repo", base: "main" },
-    { model: "gpt-6-astra", effort: "high" },
+    { model: "gpt-6.2-astra", effort: "high" },
   );
   assert.deepEqual(revCustom.args, [
     "exec",
     "--ephemeral",
     "-m",
-    "gpt-6-astra",
+    "gpt-6.2-astra",
     "-c",
     'model_reasoning_effort="high"',
     "-s",
@@ -98,7 +104,7 @@ test("buildInvocation builds correct CLI args for codex review, consult, delegat
     "consult",
     "question",
     { cwd: "/repo" },
-    { model: "gpt-6-astra", effort: "medium" },
+    { model: "gpt-6.2-astra", effort: "medium" },
   );
   assert.ok(cons.args.includes("-s") && cons.args.includes("read-only"));
 
@@ -107,7 +113,7 @@ test("buildInvocation builds correct CLI args for codex review, consult, delegat
     "delegate",
     "add tests",
     { cwd: "/repo" },
-    { model: "gpt-6-astra", effort: "high" },
+    { model: "gpt-6.2-astra", effort: "high" },
   );
   assert.ok(del.args.includes("-s") && del.args.includes("workspace-write"));
 });
@@ -150,4 +156,56 @@ test("PAIR_AGENT_HOP blocks nested recursion with exit code 6", () => {
   });
   assert.equal(res.status, 6);
   assert.match(res.stderr, /PAIR_AGENT_HOP/);
+});
+
+test("parsePorcelainZ keeps Chinese paths and both sides of a rename", () => {
+  const raw = [" M 素材/镜头一.md", "R  新名字.md", "旧名字.md", "?? 测试/", ""].join("\0");
+  assert.deepEqual(parsePorcelainZ(raw), ["素材/镜头一.md", "新名字.md", "旧名字.md", "测试/"]);
+  const hits = findOverlappingPaths(parsePorcelainZ(raw), ["素材"]);
+  assert.equal(hits.length, 1);
+});
+
+test("delegate overlap check sees real Chinese paths from git", () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "pair-agent-git-"));
+  try {
+    spawnSync("git", ["init", "-q"], { cwd: repo });
+    fs.mkdirSync(path.join(repo, "测试"));
+    fs.writeFileSync(path.join(repo, "测试", "文件.md"), "a");
+    const res = spawnSync(
+      process.execPath,
+      [SCRIPT, "codex", "--mode", "delegate", "--cwd", repo, "--paths", "测试", "--prompt", "x"],
+      // CODEX_BIN 指向不存在的文件：万一重叠检查失效，也不会真调 Codex 花额度
+      { encoding: "utf8", env: { ...process.env, PAIR_AGENT_HOP: "0", CODEX_BIN: path.join(repo, "no-such-codex.exe") } },
+    );
+    assert.equal(res.status, 7, res.stderr);
+    assert.match(res.stderr, /测试/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test("agy gets long prompts through a file instead of the command line", () => {
+  const short = buildInvocation("agy", "consult", "hi", { cwd: "/repo" }, { model: "m", effort: "medium" });
+  assert.equal(short.args[short.args.indexOf("-p") + 1], "hi");
+  assert.ok(!short.args.includes("--add-dir"));
+
+  const long = "x".repeat(AGY_MAX_ARG_CHARS + 1);
+  assert.throws(() => buildInvocation("agy", "consult", long, { cwd: "/repo" }, { model: "m", effort: "medium" }));
+  const spill = path.join(os.tmpdir(), "pair-agent-x", "brief.md");
+  const inv = buildInvocation("agy", "consult", long, { cwd: "/repo", promptSpillFile: spill }, { model: "m", effort: "medium" });
+  const sent = inv.args[inv.args.indexOf("-p") + 1];
+  assert.ok(sent.length < 1000 && sent.includes(spill));
+  assert.equal(inv.args[inv.args.indexOf("--add-dir") + 1], path.dirname(spill));
+  assert.ok(inv.args.join(" ").length < 32767);
+
+  // 引号多的提示词按转义后的长度算，没到原始阈值也要走文件
+  const quoteHeavy = '"'.repeat(Math.ceil(AGY_MAX_ARG_CHARS / 2));
+  assert.throws(() => buildInvocation("agy", "consult", quoteHeavy, { cwd: "/repo" }, { model: "m", effort: "medium" }));
+});
+
+test("isOlderVersion compares CLI versions numerically", () => {
+  assert.equal(isOlderVersion([0, 163, 0], [0, 172, 0]), true);
+  assert.equal(isOlderVersion([0, 172, 0], [0, 172, 0]), false);
+  assert.equal(isOlderVersion([1, 0, 0], [0, 172, 0]), false);
+  assert.equal(isOlderVersion([0, 9, 0], [0, 10, 0]), true);
 });

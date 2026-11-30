@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = path.resolve(fileURLToPath(import.meta.url));
 const SKIP_DIRS = new Set([".git", "node_modules"]);
+const SKIP_PATHS = new Set([path.join(ROOT, ".claude", "worktrees")]);
 
 const FORBIDDEN = [
   { name: "Windows personal user path", re: /[A-Za-z]:\\Users\\(?!demo\\|your-user\\)[^\\\s"'`]+/ },
@@ -21,6 +22,7 @@ function walk(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (SKIP_DIRS.has(entry.name)) continue;
     const full = path.join(dir, entry.name);
+    if (SKIP_PATHS.has(full)) continue;
     if (entry.isDirectory()) walk(full, out);
     else if (full !== SELF) out.push(full);
   }
