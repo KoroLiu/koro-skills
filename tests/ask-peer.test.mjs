@@ -17,10 +17,10 @@ import {
   parsePorcelainZ,
   pickFallbackPeer,
   resolveModelAndEffort,
-} from "../skills/pair-agent/scripts/ask-peer.mjs";
+} from "../archive/pair-agent/scripts/ask-peer.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SCRIPT = path.resolve(__dirname, "..", "skills", "pair-agent", "scripts", "ask-peer.mjs");
+const SCRIPT = path.resolve(__dirname, "..", "archive", "pair-agent", "scripts", "ask-peer.mjs");
 
 test("peer.config.json resolves effort by mode (consult=medium, review/delegate=high)", () => {
   const cfg = loadConfig();

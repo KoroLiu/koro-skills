@@ -13,9 +13,12 @@ function makeSandbox() {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "koro-sync-"));
   const repo = path.join(base, "repo");
   const home = path.join(base, "home");
-  for (const dir of ["scripts", "skills", "plugins"]) {
+  for (const dir of ["scripts", "plugins"]) {
     fs.cpSync(path.join(ROOT, dir), path.join(repo, dir), { recursive: true });
   }
+  const demoSkill = path.join(repo, "skills", "demo-skill");
+  fs.mkdirSync(demoSkill, { recursive: true });
+  fs.writeFileSync(path.join(demoSkill, "SKILL.md"), "---\nname: demo-skill\n---\n# Demo\n");
   fs.mkdirSync(home, { recursive: true });
   const run = (...args) =>
     spawnSync(process.execPath, [path.join(repo, "scripts", "sync-local.mjs"), ...args], {
@@ -31,12 +34,12 @@ test("sync copies skills and rule-keeper, then --check reports drift", () => {
     assert.equal(sb.run("--check").status, 1, "empty home should be reported as missing");
     const sync = sb.run();
     assert.equal(sync.status, 0, sync.stderr);
-    const skillFile = path.join(sb.home, ".claude", "skills", "pair-agent", "SKILL.md");
+    const skillFile = path.join(sb.home, ".claude", "skills", "demo-skill", "SKILL.md");
     assert.ok(fs.existsSync(skillFile));
     assert.ok(fs.existsSync(path.join(sb.home, ".gemini", "config", "plugins", "rule-keeper", "hooks", "remind.mjs")));
     assert.equal(sb.run("--check").status, 0);
 
-    fs.appendFileSync(path.join(sb.repo, "skills", "pair-agent", "SKILL.md"), "\n改了一行\n");
+    fs.appendFileSync(path.join(sb.repo, "skills", "demo-skill", "SKILL.md"), "\n改了一行\n");
     const drift = sb.run("--check");
     assert.equal(drift.status, 1);
     assert.match(drift.stderr, /SKILL\.md/);
@@ -57,7 +60,7 @@ test("sync never deletes repo files reached through junctions", () => {
     const res = sb.run();
     assert.equal(res.status, 1, "should refuse the rule-keeper target that is inside the repo");
     assert.match(res.stderr, /拒绝覆盖/);
-    assert.ok(fs.existsSync(path.join(sb.repo, "skills", "pair-agent", "SKILL.md")));
+    assert.ok(fs.existsSync(path.join(sb.repo, "skills", "demo-skill", "SKILL.md")));
     assert.ok(fs.existsSync(path.join(sb.repo, "plugins", "rule-keeper", ".claude-plugin", "plugin.json")));
   } finally {
     fs.rmSync(sb.base, { recursive: true, force: true });
@@ -68,14 +71,14 @@ test("--check flags leftover files and junctioned skill folders", () => {
   const sb = makeSandbox();
   try {
     assert.equal(sb.run().status, 0);
-    const installed = path.join(sb.home, ".claude", "skills", "pair-agent");
+    const installed = path.join(sb.home, ".claude", "skills", "demo-skill");
     fs.writeFileSync(path.join(installed, "old-script.mjs"), "old");
     const extra = sb.run("--check");
     assert.equal(extra.status, 1);
     assert.match(extra.stderr, /old-script\.mjs/);
 
     fs.rmSync(installed, { recursive: true, force: true });
-    fs.symlinkSync(path.join(sb.repo, "skills", "pair-agent"), installed, process.platform === "win32" ? "junction" : "dir");
+    fs.symlinkSync(path.join(sb.repo, "skills", "demo-skill"), installed, process.platform === "win32" ? "junction" : "dir");
     const linked = sb.run("--check");
     assert.equal(linked.status, 1);
     assert.match(linked.stderr, /链接/);
