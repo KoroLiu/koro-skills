@@ -38,6 +38,9 @@ const CONTEXT_SCOPING_HEADER = [
   "3. 给出简洁、可执行、带文件路径与行号的结论；不要复述整段背景。",
 ].join("\n");
 
+// Windows 整条命令行上限 32767 字符；agy 只能从命令行参数收提示词，超过这个长度改走临时文件（留余量给路径和其他参数）。
+export const AGY_MAX_ARG_CHARS = 24000;
+
 const DEFAULT_REVIEW_PROMPT =
   "请对本次改动做严格对抗审查：1）找逻辑漏洞、并发/权限隐患与未覆盖边界；2）检查配套测试是否写得太松（水测试）；3）按严重程度列清单并标出文件与行号。";
 
@@ -161,7 +164,13 @@ export function buildInvocation(peer, mode, prompt, opts, resolved) {
     if (opts.resume) args.push("--resume", opts.resume, "--fork-session");
     stdinData = prompt;
   } else if (peer === "agy") {
-    args.push("-p", prompt, "--effort", effort);
+    let agyPrompt = prompt;
+    if (prompt.length > AGY_MAX_ARG_CHARS) {
+      if (!opts.promptSpillFile) throw new Error("agy 提示词过长，需要 opts.promptSpillFile");
+      agyPrompt = `完整简报太长，已放在文件 ${opts.promptSpillFile}。先完整读完这个文件，再严格按其中要求作答；不要修改它。`;
+      args.push("--add-dir", path.dirname(opts.promptSpillFile));
+    }
+    args.push("-p", agyPrompt, "--effort", effort);
     if (model) args.push("--model", model);
     args.push("--mode", mode === "delegate" ? "auto" : "plan");
     if (opts.resume) args.push("--resume", opts.resume);
@@ -193,6 +202,7 @@ function usage() {
     [
       "用法: node ask-peer.mjs <claude|agy|codex> [选项]",
       "  --check                       检查目标 CLI 登录状态并打印默认模型与分档强度（0 额度）",
+      "  --ping                        配合 --check：用默认模型真发一句话，确认模型名可用（Codex 一次约 2～3 万 token）",
       "  --mode <consult|review|delegate> 默认 consult；review 为只读终审；delegate 为派活改代码",
       "  --cwd <目录>                  目标工作目录（默认当前目录）",
       "  --base <分支>                 自动附加相对该分支的裁剪 diff（codex review 直接走 --base）",
@@ -217,6 +227,7 @@ export function parseArgs(argv) {
   const opts = {
     peer,
     check: false,
+    ping: false,
     mode: "consult",
     cwd: process.cwd(),
     base: null,
@@ -238,6 +249,7 @@ export function parseArgs(argv) {
       return argv[++i];
     };
     if (a === "--check") opts.check = true;
+    else if (a === "--ping") opts.ping = true;
     else if (a === "--mode") opts.mode = next();
     else if (a === "--cwd") opts.cwd = path.resolve(next());
     else if (a === "--base") opts.base = next();
@@ -320,6 +332,7 @@ function checkPeer(peer, config) {
     const out = `${r.stdout || ""}\n${r.stderr || ""}`.trim();
     if (r.status === 0 && /Logged in/i.test(out)) {
       console.log(`[codex] 就绪（${out.split(/\r?\n/)[0].trim()}）| ${cfgInfo}`);
+      warnIfCodexCliOutdated(info);
       return;
     }
     console.error(`[codex] 未登录或状态异常。请运行：${info.loginHint}\n${out}`);
@@ -327,18 +340,64 @@ function checkPeer(peer, config) {
   }
 }
 
+function parseVersion(text) {
+  const m = String(text || "").match(/(\d+)\.(\d+)\.(\d+)/);
+  return m ? m.slice(1).map(Number) : null;
+}
+
+export function isOlderVersion(a, b) {
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] < b[i];
+  }
+  return false;
+}
+
+// Codex 桌面版和 npm 装的 CLI 是两套：桌面版自动更新，CLI 不会；CLI 太旧时新模型会报 model_not_found。
+function warnIfCodexCliOutdated(info) {
+  const local = parseVersion(runBin(info, ["--version"], { encoding: "utf8", timeout: 15000 }).stdout);
+  const latestRes = spawnSync("npm view @openai/codex version", {
+    encoding: "utf8",
+    timeout: 20000,
+    shell: true,
+    windowsHide: true,
+  });
+  const latest = parseVersion(latestRes.stdout);
+  if (!local || !latest) {
+    console.log("[codex] 没查到 CLI 版本或 npm 最新版本，跳过版本比对");
+    return;
+  }
+  if (isOlderVersion(local, latest)) {
+    console.error(
+      `[codex] CLI 版本 ${local.join(".")} 落后于 npm 最新 ${latest.join(".")}，新模型可能报 model_not_found。更新：npm i -g @openai/codex@latest`,
+    );
+  } else {
+    console.log(`[codex] CLI 版本 ${local.join(".")} 已是最新`);
+  }
+}
+
+// 解析 `git status --porcelain -z`：路径原样输出（中文不转义）；改名/复制条目后面紧跟原路径，两边都算改动。
+export function parsePorcelainZ(text) {
+  const parts = String(text || "").split("\0");
+  const files = [];
+  for (let i = 0; i < parts.length; i++) {
+    const entry = parts[i];
+    if (entry.length < 4) continue;
+    const xy = entry.slice(0, 2);
+    files.push(entry.slice(3));
+    if (/[RC]/.test(xy) && parts[i + 1]) files.push(parts[++i]);
+  }
+  return files;
+}
+
 function getGitDirtyFiles(cwd) {
-  const r = spawnSync("git", ["status", "--porcelain"], {
+  const r = spawnSync("git", ["-c", "core.quotepath=off", "status", "--porcelain", "-z"], {
     cwd,
     encoding: "utf8",
     timeout: 10000,
     windowsHide: true,
   });
   if (r.status !== 0) return [];
-  return (r.stdout || "")
-    .split(/\r?\n/)
-    .map((line) => line.slice(3).trim())
-    .filter(Boolean);
+  return parsePorcelainZ(r.stdout);
 }
 
 function buildDiffContext(cwd, base, maxChars) {
@@ -397,7 +456,14 @@ function executeOnce(peer, mode, rawPrompt, opts, config, env) {
     }
   }
 
-  const { args, stdinData } = buildInvocation(peer, mode, finalPrompt, opts, resolved);
+  let spillDir = null;
+  const callOpts = { ...opts };
+  if (peer === "agy" && finalPrompt.length > AGY_MAX_ARG_CHARS) {
+    spillDir = fs.mkdtempSync(path.join(os.tmpdir(), "pair-agent-"));
+    callOpts.promptSpillFile = path.join(spillDir, "brief.md");
+    fs.writeFileSync(callOpts.promptSpillFile, finalPrompt, "utf8");
+  }
+  const { args, stdinData } = buildInvocation(peer, mode, finalPrompt, callOpts, resolved);
   const res = runBin(info, args, {
     cwd: opts.cwd,
     env,
@@ -406,6 +472,7 @@ function executeOnce(peer, mode, rawPrompt, opts, config, env) {
     timeout,
     maxBuffer: 20 * 1024 * 1024,
   });
+  if (spillDir) fs.rmSync(spillDir, { recursive: true, force: true });
 
   if (res.error) {
     const code = classifyFailure(1, res.error.message || "", res.error.code);
@@ -422,12 +489,24 @@ function executeOnce(peer, mode, rawPrompt, opts, config, env) {
   return { code, stdout, stderr, resolved };
 }
 
+function pingPeer(opts, config) {
+  const env = { ...process.env, PAIR_AGENT_HOP: "1" };
+  const res = executeOnce(opts.peer, "consult", "只回复两个字母：OK", { ...opts, effort: "low", base: null }, config, env);
+  if (res.code === 0) {
+    console.log(`[${opts.peer}] 模型 ${res.resolved.model || "default"} 实测可用`);
+    return;
+  }
+  console.error(`[${opts.peer}] 模型 ${res.resolved.model || "default"} 实测失败（code=${res.code}）：\n${res.stderr || res.stdout}`);
+  process.exit(res.code);
+}
+
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const config = loadConfig();
 
   if (opts.check) {
     checkPeer(opts.peer, config);
+    if (opts.ping) pingPeer(opts, config);
     return;
   }
 

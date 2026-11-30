@@ -2,7 +2,7 @@
 name: pair-agent
 description: >
   三引擎直连与并行协作：在 Claude Code、Antigravity、Codex 之间通过本机 CLI 做上下文裁剪的只读咨询、高风险 PR 终审（含查水测试）或零冲突派活，并内建只读自动兜底与防套娃保护。
-  当并行 ≥2 路、修改共用接口、合并高风险 PR 前，或用户说「让 Codex 审一下」「问一下 Claude / Antigravity」「补边界测试」「派给另一家做」时使用。小改动不触发。
+  当并行 ≥2 路、修改共用接口、合并高风险 PR 前，或用户说「让 Codex 审一下」「问一下 Claude / Antigravity」「补边界测试」「派给另一家做」时使用。要干净上下文的独立审查、场景压测或异构第二意见时，优先用本 skill 调 Codex，不开同一家的子 Agent。小改动不触发。
 ---
 
 # 三引擎直连与并行协作（Claude Code · Antigravity · Codex）

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = path.resolve(fileURLToPath(import.meta.url));
-const SKIP_DIRS = new Set([".git", "node_modules"]);
+const SKIP_DIRS = new Set([".git", "node_modules", "worktrees"]);
 
 const FORBIDDEN = [
   { name: "Windows personal user path", re: /[A-Za-z]:\\Users\\(?!demo\\|your-user\\)[^\\\s"'`]+/ },
