@@ -32,13 +32,13 @@
       "note": "Antigravity 模型 Gemini 4 Neon，按强度匹配对应模型 ID"
     },
     "codex": {
-      "model": "gpt-6.2-astra",
+      "model": "gpt-6-astra",
       "modelsByEffort": {
-        "low": "gpt-6.2-astra",
-        "medium": "gpt-6.2-astra",
-        "high": "gpt-6.2-astra"
+        "low": "gpt-6-astra",
+        "medium": "gpt-6-astra",
+        "high": "gpt-6-astra"
       },
-      "note": "Codex 增强层，默认用于 PR 终审与补边界测试"
+      "note": "Codex 增强层（ChatGPT 账号实测可用旗舰模型），默认用于 PR 终审、干净上下文压测与补边界测试"
     }
   }
 }

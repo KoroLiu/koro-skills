@@ -22,7 +22,7 @@ claude plugin install rule-keeper@koro-skills
 
 ### 2. 一键同步到本机 Antigravity 与共用 Skill 目录
 
-将 `plugins/rule-keeper` 安装到 `~/.gemini/config/plugins/rule-keeper`，并将 `skills/*` 以目录联接/软链方式挂到 `~/.claude/skills/`（只维护仓库这一份真身源码）：
+将 `plugins/rule-keeper` 安装到 `~/.gemini/config/plugins/rule-keeper`，并将 `skills/*` 复制为实体目录到 `~/.claude/skills/`（避免嵌套 Junction 导致 Antigravity 跳过；`~/.agents/skills` 联接到 `~/.claude/skills` 时两边共用这一份）：
 
 ```bash
 # 预览将同步的路径
