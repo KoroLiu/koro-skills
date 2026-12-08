@@ -37,6 +37,7 @@ test("sync copies skills and rule-keeper, then --check reports drift", () => {
     const skillFile = path.join(sb.home, ".claude", "skills", "demo-skill", "SKILL.md");
     assert.ok(fs.existsSync(skillFile));
     assert.ok(fs.existsSync(path.join(sb.home, ".gemini", "config", "plugins", "rule-keeper", "hooks", "remind.mjs")));
+    assert.ok(fs.existsSync(path.join(sb.home, ".gemini", "config", "plugins", "rule-keeper", "hooks", "agy-ledger.mjs")));
     assert.equal(sb.run("--check").status, 0);
 
     fs.appendFileSync(path.join(sb.repo, "skills", "demo-skill", "SKILL.md"), "\n改了一行\n");

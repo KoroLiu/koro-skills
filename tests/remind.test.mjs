@@ -143,3 +143,39 @@ test("Supports .agents/rules/ and .agents/rule-files.txt discovery", () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("Supports .agents/active-context.local.txt (with role suffix) and STATE.md", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rk-active-"));
+  try {
+    fs.mkdirSync(path.join(tmp, ".agents"), { recursive: true });
+    fs.mkdirSync(path.join(tmp, "work", "v3"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmp, ".agents", "active-context.local.txt"),
+      "work/v3/PLAYBOOK.md | 经验与防坑\n",
+      "utf8",
+    );
+    const playbook = path.join(tmp, "work", "v3", "PLAYBOOK.md");
+    const stateFile = path.join(tmp, ".agents", "STATE.md");
+    const cid = uid("agy-active");
+
+    const out1 = runHook({
+      conversationId: cid,
+      workspacePaths: [tmp],
+      toolCall: { id: "t1", name: "edit_file", args: { Path: playbook } },
+    });
+    const p1 = JSON.parse(out1);
+    assert.equal(p1.decision, "allow");
+    assert.match(p1.reason, /PLAYBOOK\.md/);
+
+    const out2 = runHook({
+      conversationId: cid,
+      workspacePaths: [tmp],
+      toolCall: { id: "t2", name: "edit_file", args: { Path: stateFile } },
+    });
+    const p2 = JSON.parse(out2);
+    assert.equal(p2.decision, "allow");
+    assert.match(p2.reason, /STATE\.md/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

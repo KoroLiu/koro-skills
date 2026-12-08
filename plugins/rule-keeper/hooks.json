@@ -12,5 +12,21 @@
         ]
       }
     ]
+  },
+  "rule-keeper-ledger": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node hooks/agy-ledger.mjs",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node hooks/agy-ledger.mjs",
+        "timeout": 10
+      }
+    ]
   }
 }

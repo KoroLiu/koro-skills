@@ -13,11 +13,15 @@ const DEFAULT_NAMES = [
   "GEMINI.md",
   "SKILL.md",
   "全局通用.md",
+  "STATE.md",
+  "PROJECT_STATE.md",
 ];
 const DEFAULT_PARTS = ["/.claude/rules/", "/.agents/rules/", "/references/"];
 const RULE_LIST_FILES = [
   [".claude", "rule-files.txt"],
   [".agents", "rule-files.txt"],
+  [".agents", "active-context.local.txt"],
+  [".agents", "active-context.txt"],
 ];
 
 let input;
@@ -82,8 +86,11 @@ function projectParts() {
         if (fs.existsSync(list)) {
           foundHere = true;
           for (const line of fs.readFileSync(list, "utf8").split(/\r?\n/)) {
-            const s = line.trim();
-            if (s && !s.startsWith("#")) parts.push(norm(s));
+            const raw = line.trim();
+            if (!raw || raw.startsWith("#")) continue;
+            const pipeIdx = raw.indexOf("|");
+            const s = (pipeIdx >= 0 ? raw.slice(0, pipeIdx) : raw).trim();
+            if (s) parts.push(norm(s));
           }
         }
       }
