@@ -1,7 +1,7 @@
 {
   "name": "rule-keeper",
   "displayName": "Rule Keeper",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "改规矩防屎山也防上下文坍缩（Grow-and-Refine）：分三层作用域、区分顶层规矩与领域 Playbook、局部 Delta 替换、经验晋升与七病体检。兼容 Claude Code 与 Antigravity。",
   "logo": "assets/logo.svg",
   "author": {

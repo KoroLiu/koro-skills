@@ -19,6 +19,7 @@ const RULE_KEEPER_AGY_ITEMS = [
   "hooks.json",
   path.join("assets", "logo.svg"),
   path.join("hooks", "remind.mjs"),
+  path.join("hooks", "agy-ledger.mjs"),
   path.join("skills", "change-rules", "SKILL.md"),
 ];
 
