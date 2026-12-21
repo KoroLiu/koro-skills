@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+const REPO_ONLY = "repo-only.txt";
+
 function makeSandbox() {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "koro-sync-"));
   const repo = path.join(base, "repo");
@@ -16,6 +18,8 @@ function makeSandbox() {
   for (const dir of ["scripts", "plugins"]) {
     fs.cpSync(path.join(ROOT, dir), path.join(repo, dir), { recursive: true });
   }
+  // 哨兵：同步不会复制它，所以仓库目录一旦被误删，它就回不来
+  fs.writeFileSync(path.join(repo, "plugins", "rule-keeper", REPO_ONLY), "");
   const demoSkill = path.join(repo, "skills", "demo-skill");
   fs.mkdirSync(demoSkill, { recursive: true });
   fs.writeFileSync(path.join(demoSkill, "SKILL.md"), "---\nname: demo-skill\n---\n# Demo\n");
@@ -36,7 +40,9 @@ test("sync copies skills and rule-keeper, then --check reports drift", () => {
     assert.equal(sync.status, 0, sync.stderr);
     const skillFile = path.join(sb.home, ".claude", "skills", "demo-skill", "SKILL.md");
     assert.ok(fs.existsSync(skillFile));
-    assert.ok(fs.existsSync(path.join(sb.home, ".gemini", "config", "plugins", "rule-keeper", "hooks", "remind.mjs")));
+    // change-rules 已退役：同步后本机不该再有它的提醒钩子和 skill
+    assert.ok(!fs.existsSync(path.join(sb.home, ".gemini", "config", "plugins", "rule-keeper", "hooks", "remind.mjs")));
+    assert.ok(!fs.existsSync(path.join(sb.home, ".gemini", "config", "plugins", "rule-keeper", "skills")));
     assert.ok(fs.existsSync(path.join(sb.home, ".gemini", "config", "plugins", "rule-keeper", "hooks", "agy-ledger.mjs")));
     assert.equal(sb.run("--check").status, 0);
 
@@ -62,7 +68,7 @@ test("sync never deletes repo files reached through junctions", () => {
     assert.equal(res.status, 1, "should refuse the rule-keeper target that is inside the repo");
     assert.match(res.stderr, /拒绝覆盖/);
     assert.ok(fs.existsSync(path.join(sb.repo, "skills", "demo-skill", "SKILL.md")));
-    assert.ok(fs.existsSync(path.join(sb.repo, "plugins", "rule-keeper", ".claude-plugin", "plugin.json")));
+    assert.ok(fs.existsSync(path.join(sb.repo, "plugins", "rule-keeper", REPO_ONLY)));
   } finally {
     fs.rmSync(sb.base, { recursive: true, force: true });
   }
@@ -106,7 +112,7 @@ test("sync from a worktree refuses targets inside the main checkout", () => {
     });
     assert.equal(res.status, 1);
     assert.match(res.stderr, /拒绝覆盖/);
-    assert.ok(fs.existsSync(path.join(sb.repo, "plugins", "rule-keeper", ".claude-plugin", "plugin.json")));
+    assert.ok(fs.existsSync(path.join(sb.repo, "plugins", "rule-keeper", REPO_ONLY)));
   } finally {
     fs.rmSync(sb.base, { recursive: true, force: true });
   }

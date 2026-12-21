@@ -18,9 +18,7 @@ const RULE_KEEPER_AGY_ITEMS = [
   "plugin.json",
   "hooks.json",
   path.join("assets", "logo.svg"),
-  path.join("hooks", "remind.mjs"),
   path.join("hooks", "agy-ledger.mjs"),
-  path.join("skills", "change-rules", "SKILL.md"),
 ];
 
 function realOrSelf(p) {

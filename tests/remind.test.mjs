@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-const HOOK_SCRIPT = path.resolve("plugins/rule-keeper/hooks/remind.mjs");
+const HOOK_SCRIPT = path.resolve("archive/change-rules/remind.mjs");
 
 function runHook(payload, cwd = process.cwd()) {
   const res = spawnSync(process.execPath, [HOOK_SCRIPT], {
@@ -50,7 +50,7 @@ test("Claude Code: reminds once on CLAUDE.md and ignores normal code", () => {
   assert.equal(codeOut, "");
 });
 
-test("Antigravity: returns allow+reason once on GEMINI.md and 全局通用.md, silent allow on normal file", () => {
+test("Antigravity: returns allow+reason once on GEMINI.md and Codex AGENTS.md, silent allow on normal file", () => {
   const cid = uid("agy");
   const out1 = runHook({
     conversationId: cid,
@@ -82,19 +82,19 @@ test("Antigravity: returns allow+reason once on GEMINI.md and 全局通用.md, s
   });
   assert.deepEqual(JSON.parse(out2), { decision: "allow" });
 
-  // Shared global file 全局通用.md should also trigger
+  // Another assistant's global file should also trigger
   const out3 = runHook({
     conversationId: cid,
     workspacePaths: ["C:/repo"],
     toolCall: {
       id: "t3",
       name: "write_file",
-      args: { Path: "C:\\Users\\demo\\.agents\\全局通用.md" },
+      args: { Path: "C:\\Users\\demo\\.codex\\AGENTS.md" },
     },
   });
   const p3 = JSON.parse(out3);
   assert.equal(p3.decision, "allow");
-  assert.match(p3.reason, /全局通用\.md/);
+  assert.match(p3.reason, /AGENTS\.md/);
 
   // Normal code file should return silent allow
   const codeOut = runHook({
