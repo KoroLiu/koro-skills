@@ -1,7 +1,0 @@
-{
-  "name": "rule-keeper",
-  "version": "0.6.0",
-  "description": "改规矩防越改越胖，也防越改越钝：每件事一个家、各助手规矩互相独立、局部 Delta 替换、经验晋升与体检。兼容 Claude Code 与 Antigravity。",
-  "author": { "name": "KoroLiu" },
-  "license": "MIT"
-}

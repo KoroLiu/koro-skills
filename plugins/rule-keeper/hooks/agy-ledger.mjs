@@ -193,7 +193,7 @@ function inspectEntry(entry) {
     hints.push(`已 ${lines.length} 行（超 ${STATE_BLOAT_LINES} 行上限，建议归档已完项）`);
   }
   if (/\[[×x][2-9]\d*\]/i.test(raw)) {
-    hints.push("含达 2 次踩坑候选，可按 change-rules 晋升后清理");
+    hints.push("含达 2 次踩坑候选，可整理成带判据的规矩后清理");
   }
   return { ...entry, raw, lineCount: lines.length, byteSize, headings, hints };
 }

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-const HOOK_SCRIPT = path.resolve("plugins/rule-keeper/hooks/remind.mjs");
+const HOOK_SCRIPT = path.resolve("archive/change-rules/remind.mjs");
 
 function runHook(payload, cwd = process.cwd()) {
   const res = spawnSync(process.execPath, [HOOK_SCRIPT], {
