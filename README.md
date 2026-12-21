@@ -6,7 +6,7 @@
 
 | 名称 | 类型 | 目录 | 作用 |
 |---|---|---|---|
-| **rule-keeper** (`0.5.0`) | 双端插件（Skill + Hook） | `plugins/rule-keeper/` | Grow-and-Refine 改规矩（防屎山膨胀 + 防上下文坍缩）：分三层作用域、区分顶层规矩与领域 Playbook、局部 Delta 替换、经验晋升与七病体检；含双端改规矩提醒钩子，以及 Antigravity 开场防漏、写方案前防漏查与压缩前水位线提醒钩子 |
+| **rule-keeper** (`0.6.0`) | 双端插件（Skill + Hook） | `plugins/rule-keeper/` | 改规矩（防越改越胖，也防越改越钝）：每件事一个家、各助手规矩互相独立、局部 Delta 替换、经验晋升与体检；含双端改规矩提醒钩子，以及 Antigravity 开场防漏、写方案前防漏查与压缩前水位线提醒钩子 |
 
 > 已归档：`archive/pair-agent/`（早期跨引擎 CLI 互调脚本，已停用，不再由 `sync-local.mjs` 同步到本机；按需跨模型审查改用原生 `codex review`）。
 

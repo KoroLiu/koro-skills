@@ -12,7 +12,6 @@ const DEFAULT_NAMES = [
   "AGENTS.md",
   "GEMINI.md",
   "SKILL.md",
-  "全局通用.md",
   "STATE.md",
   "PROJECT_STATE.md",
 ];
@@ -130,11 +129,11 @@ try {
 } catch {}
 
 const ctx =
-  `${path.basename(f)} 是规矩类文件，改前先走 rule-keeper 的 change-rules：` +
-  `先定作用域（全局通用 / 单工具专属 / 项目级），再分清顶层规矩（极短原则）与领域 Playbook（保留具体判据，禁压成空话）；` +
-  `数字放程序、做法进工具箱、能查的写成验收、经历记日志（同类踩坑反复出现时提议晋升）。` +
-  `只做局部 Delta 替换不整段重写，搜全旧说法、不写修改史，压缩或删条款须说明未丢执行力。` +
-  `改顶层常驻规矩前先给用户看新句子；日志类文件照常按日期追加。`;
+  `${path.basename(f)} 是规矩类文件，按 rule-keeper 的 change-rules 改：` +
+  `先定作用域，每件事只有一个家，各助手的全局规矩互不同步；` +
+  `局部 Delta 替换，搜全旧说法；领域 Playbook 保留具体判据，不压成空话；` +
+  `能查的交给程序，经历记日志，反复踩的坑再提议晋升。` +
+  `每次对话都加载的规矩，用户没授权放手改时先给看新句子。`;
 
 if (isAntigravity) {
   process.stdout.write(JSON.stringify({ decision: "allow", reason: ctx }));
